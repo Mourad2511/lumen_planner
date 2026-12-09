@@ -28,7 +28,7 @@
     return `<li class="row task ${x.done ? 'is-done' : ''}" draggable="true" data-drag="${x.id}">
       ${h.check(x.id, x.done, 'toggleTask')}
       <i class="prio-dot" style="background:${PCOL[x.prio]}"></i>
-      <div class="row-main" data-act="editTask" data-id="${x.id}"><div class="row-title">${E(x.title)}</div>${x.time || opts.showDate ? `<div class="row-note">${opts.showDate ? U.dayName(x.date, 'short') + ' ' + U.short(x.date) + (x.time ? ' · ' : '') : ''}${x.time ? U.time(x.time) : ''}</div>` : ''}</div>
+      <div class="row-main" data-act="editTask" data-id="${x.id}"><div class="row-title">${E(x.title)}${(x.remind || []).length || x.remindAt ? ` <span class="bell-mini">${I('bell', 11)}</span>` : ''}</div>${x.time || opts.showDate ? `<div class="row-note">${opts.showDate ? U.dayName(x.date, 'short') + ' ' + U.short(x.date) + (x.time ? ' · ' : '') : ''}${x.time ? U.time(x.time) : ''}</div>` : ''}</div>
       ${opts.carry ? `<button class="chip sm" data-act="taskToday" data-id="${x.id}" title="${t('movedToday')}">${t('toToday')}</button>` : !x.done ? `<button class="chip sm" data-act="taskTomorrow" data-id="${x.id}" title="${t('moveTomorrow')}">${t('tomorrow')} ${I('arrow', 12)}</button>` : ''}${h.dots('editTask', x.id)}
     </li>`;
   }
@@ -124,7 +124,7 @@
   A.addTask = (form) => {
     const title = form.elements.title.value.trim();
     if (!title) { form.elements.title.classList.add('shake'); setTimeout(() => form.elements.title.classList.remove('shake'), 500); return; }
-    S.data.tasks.push({ id: U.uid(), date: S.ui.date, title, time: form.elements.time.value, prio, done: false });
+    S.data.tasks.push({ id: U.uid(), date: S.ui.date, title, time: form.elements.time.value, prio, done: false, remind: App.remindCfg().defaults.slice(), ts: Date.now() });
     App.commit();
     setTimeout(() => document.getElementById('task-input')?.focus(), 30);
   };
@@ -144,10 +144,12 @@
         { name: 'date', label: t('date'), type: 'date', value: tk ? tk.date : date, half: true },
         { name: 'time', label: t('time'), type: 'time', value: tk ? tk.time : '', half: true },
         { name: 'prio', label: t('priority'), type: 'chips', value: tk ? tk.prio : 'med', options: PR.map((p) => [p, t(p), PCOL[p]]) },
+        { name: 'remind', label: I('bell', 13) + ' ' + t('remindMe'), type: 'multi', value: tk ? tk.remind || [] : App.remindCfg().defaults, options: App.remindOptions() },
+        { name: 'remindAt', label: t('customTime'), type: 'time', value: tk ? tk.remindAt || '' : '' },
       ],
       onSubmit(v) {
-        if (tk) Object.assign(tk, v);
-        else S.data.tasks.push({ id: U.uid(), done: false, ...v, date: v.date || date });
+        if (tk) { const changed = ['date', 'time', 'remindAt'].some((k) => (tk[k] || '') !== (v[k] || '')) || String(tk.remind || []) !== String(v.remind); Object.assign(tk, v); if (changed) tk.ts = Date.now(); }
+        else S.data.tasks.push({ id: U.uid(), done: false, ...v, date: v.date || date, ts: Date.now() });
         App.commit();
       },
       onDelete: tk ? () => {

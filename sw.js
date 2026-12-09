@@ -1,10 +1,10 @@
 /* Lumen — service worker: works offline after the first visit */
-const CACHE = 'lumen-v2-2';
+const CACHE = 'lumen-v3-1';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/styles.css',
-  './js/core.js', './js/seed.js', './js/ui.js', './js/app.js',
+  './js/core.js', './js/seed.js', './js/ui.js', './js/sound.js', './js/notify.js', './js/sync.js', './js/app.js',
   './js/views/today.js', './js/views/work.js', './js/views/calendar.js', './js/views/groceries.js', './js/views/care.js',
-  './js/views/fitness.js', './js/views/notebook.js', './js/views/money.js', './js/views/rules.js',
+  './js/views/fitness.js', './js/views/notebook.js', './js/views/money.js', './js/views/rules.js', './js/views/goals.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png',
 ];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });

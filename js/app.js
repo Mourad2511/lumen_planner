@@ -3,8 +3,8 @@
   const { U, S, t } = App;
   const I = App.icon, E = U.esc;
 
-  App.TABS = ['today', 'work', 'calendar', 'groceries', 'care', 'fitness', 'notebook', 'money', 'rules'];
-  App.TAB_ICONS = { today: 'sun', work: 'list', calendar: 'cal', groceries: 'cart', care: 'heart', fitness: 'dumbbell', notebook: 'book', money: 'wallet', rules: 'star' };
+  App.TABS = ['today', 'work', 'calendar', 'groceries', 'care', 'fitness', 'notebook', 'money', 'goals', 'rules'];
+  App.TAB_ICONS = { today: 'sun', work: 'list', calendar: 'cal', groceries: 'cart', care: 'heart', fitness: 'dumbbell', notebook: 'book', money: 'wallet', goals: 'trophy', rules: 'star' };
   const LEGACY = { selfcare: 'care', products: 'care' };
   App.addStrings({
     tab_today: ['Today', "Aujourd'hui"], tab_work: ['Work', 'Travail'], tab_calendar: ['Calendar', 'Calendrier'], tab_groceries: ['Groceries', 'Courses'],
@@ -38,13 +38,16 @@
       <div class="top-r">
         <div class="hist glass-lite"><button class="hist-btn" data-act="undo" id="btn-undo" title="${t('undoAction')} (Ctrl Z)" aria-label="${t('undoAction')}">${I('undo', 16)}</button><button class="hist-btn" data-act="redo" id="btn-redo" title="${t('redoAction')} (Ctrl Y)" aria-label="${t('redoAction')}">${I('redo', 16)}</button></div>
         ${App.canInstall() ? `<button class="chip glass-lite install-chip" data-act="install" title="${t('installApp')}">${I('download', 15)}<span class="hide-sm">${t('install')}</span></button>` : ''}
-        <button class="chip glass-lite icon-chip" data-act="palette" aria-label="${t('search')}" title="Ctrl K">${I('search', 15)}<kbd class="hide-sm">⌘K</kbd></button>
+        <button class="chip glass-lite icon-chip music-btn ${App.music && App.music.playing ? 'on' : ''}" id="btn-music" data-act="music" title="${t('music')}" aria-label="${t('music')}" aria-pressed="${!!(App.music && App.music.playing)}">${I('music', 15)}<span class="eq"><i></i><i></i><i></i></span></button>
+        <button class="chip glass-lite icon-chip bell-btn" id="btn-bell" data-act="bell" title="${t('notifications')}" aria-label="${t('notifications')}">${I('bell', 15)}<span class="badge"></span></button>
+        <button class="chip glass-lite icon-chip hide-xs" data-act="palette" aria-label="${t('search')}" title="Ctrl K">${I('search', 15)}<kbd class="hide-sm">⌘K</kbd></button>
         <button class="chip glass-lite" data-act="lang" aria-label="language">${p.lang === 'fr' ? 'FR' : 'EN'}</button>
         <button class="chip glass-lite" data-act="theme">${p.theme === 'dark' ? I('moon', 15) : I('sun', 15)}<span class="hide-sm">${p.theme === 'dark' ? t('dark') : t('light')}</span></button>
         <span class="synced" id="synced"><i></i><span class="hide-sm">${t('synced')}</span></span>
       </div>`;
     requestAnimationFrame(() => moveInd(true));
     App.updateHistoryButtons();
+    App.updateBell && App.updateBell();
     const nav = document.querySelector('.nav-track');
     nav.addEventListener('click', (e) => { const b = e.target.closest('.nav-btn'); if (b) App.go(b.dataset.tab); });
   };
@@ -268,6 +271,8 @@
     document.body.classList.add('ready');
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => moveInd(true));
     if (!S.data.profile.onboarded) setTimeout(welcome, 500);
+    else setTimeout(App.autoRecap, 1500);
+    setTimeout(() => { App.checkReminders(); App.checkGoals(); App.autoSync(); }, 2500);
   }
 
   function welcome() {
@@ -275,7 +280,7 @@
     const EMO = ['🌿', '☀️', '🌙', '🔥', '🌊', '⚡', '🍀', '🦊', '🐻', '🎧', '☕', '🚀'];
     App.form({
       title: t('welcomeTitle'),
-      extraHtml: `<p class="muted" style="margin:-4px 0 14px">${t('welcomeText')}</p>`,
+      introHtml: `<p class="muted" style="margin:-4px 0 14px">${t('welcomeText')}</p>`,
       fields: [
         { name: 'name', label: t('yourName'), value: p.name },
         { name: 'emoji', label: t('pickEmoji'), type: 'chips', value: p.emoji, options: EMO.map((x) => [x, x]) },

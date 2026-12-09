@@ -7,7 +7,7 @@
     thisMonth: ['This month', 'Ce mois-ci'], highlights: ['This month’s highlights', 'Les temps forts du mois'],
     avgCompletion: ['Average completion', 'Complétion moyenne'], perfectDays: ['Perfect days', 'Journées parfaites'],
     bestStreak: ['Best habit streak', 'Meilleure série'], eventsCount: ['Events', 'Événements'], moodMix: ['Mood mix', 'Humeurs du mois'],
-    newEvent: ['New event', 'Nouvel événement'], editEvent: ['Edit event', 'Modifier l’événement'], openDay: ['Open this day', 'Ouvrir cette journée'],
+    newEvent: ['New event', 'Nouvel événement'], place: ['Place', 'Lieu'], editEvent: ['Edit event', 'Modifier l’événement'], openDay: ['Open this day', 'Ouvrir cette journée'],
     noEvents: ['No events this day.', 'Aucun événement ce jour-là.'], days: ['days', 'jours'], trackedDays: ['{n} days tracked', '{n} jours suivis'],
     legendDone: ['Ring = day completion · dot = mood', 'Anneau = complétion · point = humeur'],
     c_blue: ['Blue', 'Bleu'], c_pink: ['Pink', 'Rose'], c_orange: ['Orange', 'Orange'], c_green: ['Green', 'Vert'], c_purple: ['Purple', 'Violet'],
@@ -33,7 +33,7 @@
       return `<button class="cal-cell glass ${inM ? '' : 'out'} ${k === T ? 'is-today' : ''}" data-act="calDay" data-date="${k}" style="--d:${i}">
         <span class="cc-top"><span class="cc-num">${U.parse(k).getDate()}</span>${tracked ? h.ring(st.pct, 22, 2.2, '', st.pct >= 100 ? 'full' : '') : ''}</span>
         ${mood !== undefined ? `<i class="mood-dot" style="background:${MOODC[mood]}" title="${t('mood' + mood)}"></i>` : ''}
-        <span class="cc-ev">${ev.slice(0, 2).map((e) => `<em class="evc c-${e.color}">${e.time ? U.time(e.time) + ' ' : ''}${E(e.title)}</em>`).join('')}${ev.length > 2 ? `<em class="more">+${ev.length - 2}</em>` : ''}</span>
+        <span class="cc-ev">${ev.slice(0, 2).map((e) => `<em class="evc c-${e.color} ${e.srcId ? 'ext' : ''}">${e.time ? U.time(e.time) + ' ' : ''}${E(e.title)}</em>`).join('')}${ev.length > 2 ? `<em class="more">+${ev.length - 2}</em>` : ''}</span>
       </button>`;
     }).join('')}</div>`;
   }
@@ -78,6 +78,7 @@
           <button class="icon-btn glass-lite" data-act="calShift" data-n="1">${I('right', 16)}</button>
           ${m !== U.month(U.today()) ? `<button class="chip" data-act="calThis">${t('thisMonth')}</button>` : ''}
           <span class="sp"></span><span class="muted small hide-sm">${t('legendDone')}</span>
+          <button class="chip" data-act="syncCal">${I('sync', 14)} <span class="hide-sm">${t('syncCal')}</span></button>
           ${h.plus('addEvent', `data-date="${U.today()}"`, t('newEvent'))}
         </div>
         <div class="card glass cal" style="--i:1">${grid(m)}</div>
@@ -92,11 +93,15 @@
         { name: 'title', label: t('title'), value: ev ? ev.title : '', required: true },
         { name: 'date', label: t('date'), type: 'date', value: ev ? ev.date : date, half: true },
         { name: 'time', label: t('time') + ' (' + t('optional') + ')', type: 'time', value: ev ? ev.time : '', half: true },
+        { name: 'loc', label: t('place') + ' (' + t('optional') + ')', value: ev ? ev.loc || '' : '' },
         { name: 'color', label: t('color'), type: 'chips', value: ev ? ev.color : 'blue', options: COLORS.map((c) => [c, t('c_' + c), `var(--ev-${c})`]) },
+        { name: 'remind', label: I('bell', 13) + ' ' + t('remindMe'), type: 'multi', value: ev ? ev.remind || [] : App.remindCfg().defaults, options: App.remindOptions() },
+        { name: 'remindAt', label: t('customTime'), type: 'time', value: ev ? ev.remindAt || '' : '' },
       ],
       onSubmit(v) {
         if (!v.date) v.date = date;
-        if (ev) Object.assign(ev, v); else S.data.events.push({ id: U.uid(), ...v });
+        if (ev) { const changed = ['date', 'time', 'remindAt'].some((k) => (ev[k] || '') !== (v[k] || '')) || String(ev.remind || []) !== String(v.remind); Object.assign(ev, v); if (changed) ev.ts = Date.now(); }
+        else S.data.events.push({ id: U.uid(), ...v, ts: Date.now() });
         App.commit();
       },
       onDelete: ev ? () => {
@@ -118,7 +123,7 @@
     App.modal(
       `<div class="modal-h"><h3>${U.dayName(k)} ${U.short(k)}</h3><button class="icon-btn" data-close>${I('x', 16)}</button></div>
       ${st ? `<div class="day-pop-stats">${h.ring(st.pct, 48, 4, st.pct + '%')}<span class="muted">${t('ofDone', { a: st.done, b: st.total })}</span></div>` : ''}
-      ${ev.length ? `<ul class="list compact">${ev.map((e) => `<li class="row ev-row"><i class="ev-dot c-${e.color}"></i><div class="row-main"><div class="row-title">${E(e.title)}</div>${e.time ? `<div class="row-note">${U.time(e.time)}</div>` : ''}</div><button class="dots" data-ev="${e.id}">${I('dots', 18)}</button></li>`).join('')}</ul>` : h.empty(t('noEvents'))}
+      ${ev.length ? `<ul class="list compact">${ev.map((e) => `<li class="row ev-row"><i class="ev-dot c-${e.color}"></i><div class="row-main"><div class="row-title">${E(e.title)}${e.src ? ` <span class="src-tag">${E(e.src)}</span>` : ''}</div>${e.time || e.loc ? `<div class="row-note">${e.time ? U.time(e.time) : ''}${e.loc ? ' · ' + E(e.loc) : ''}${(e.remind || []).length ? ' · 🔔' : ''}</div>` : ''}</div><button class="dots" data-ev="${e.id}">${I('dots', 18)}</button></li>`).join('')}</ul>` : h.empty(t('noEvents'))}
       <div class="modal-f"><button class="btn ghost" data-open>${I('arrow', 15)} ${t('openDay')}</button><span class="sp"></span><button class="btn primary" data-new>${I('plus', 15, 2.2)} ${t('newEvent')}</button></div>`,
       {
         cls: 'small',

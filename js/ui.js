@@ -39,6 +39,12 @@
   const P = {
     plus: '<path d="M12 5v14M5 12h14"/>',
     minus: '<path d="M5 12h14"/>',
+    music: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+    phone: '<rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M10.5 18.5h3"/>',
+    trophy: '<path d="M8 4h8v5a4 4 0 01-8 0V4zM8 6H4.5a3 3 0 003.5 4M16 6h3.5a3 3 0 01-3.5 4M12 13v4M8.5 20.5h7M10 17h4l.5 3.5h-5z"/>',
+    sync: '<path d="M20 11a8 8 0 00-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0014.5 4.5L20 16M20 20v-4h-4"/>',
+    link: '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
+    gift: '<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8S10.5 4 8.5 4a2 2 0 000 4H12zm0 0s1.5-4 3.5-4a2 2 0 010 4H12z"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     dots: '<circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
     left: '<path d="M15 6l-6 6 6 6"/>', right: '<path d="M9 6l6 6-6 6"/>',
@@ -156,6 +162,10 @@
         input = `<select name="${f.name}">${f.options.map(([ov, ol]) => `<option value="${E(ov)}" ${String(ov) === String(v) ? 'selected' : ''}>${E(ol)}</option>`).join('')}</select>`; break;
       case 'chips':
         input = `<input type="hidden" name="${f.name}" value="${E(v)}"><div class="chips" data-field="${f.name}">${f.options.map(([ov, ol, col]) => `<button type="button" class="chip-opt ${String(ov) === String(v) ? 'on' : ''}" data-v="${E(ov)}">${col ? `<i class="dot" style="background:${col}"></i>` : ''}${E(ol)}</button>`).join('')}</div>`; break;
+      case 'multi': {
+        const arr = Array.isArray(v) ? v : String(v).split(',').filter(Boolean);
+        input = `<input type="hidden" name="${f.name}" value="${E(arr.join(','))}"><div class="chips multi" data-mfield="${f.name}">${f.options.map(([ov, ol]) => `<button type="button" class="chip-opt ${arr.includes(String(ov)) ? 'on' : ''}" data-v="${E(ov)}">${E(ol)}</button>`).join('')}</div>`; break;
+      }
       case 'range':
         input = `<div class="range-row"><input type="range" name="${f.name}" min="${f.min ?? 0}" max="${f.max ?? 100}" step="${f.step ?? 1}" value="${E(v)}"><output>${E(v)}${f.unit || ''}</output></div>`; break;
       default:
@@ -164,11 +174,11 @@
     return `<label class="field ${f.half ? 'half' : ''}">${lab}${input}</label>`;
   }
 
-  App.form = function ({ title, fields, submit, onSubmit, onDelete, onClose, extraHtml = '', cls = '' }) {
+  App.form = function ({ title, fields, submit, onSubmit, onDelete, onClose, extraHtml = '', introHtml = '', cls = '' }) {
     return App.modal(
       `<form class="mform" novalidate>
         <div class="modal-h"><h3>${title}</h3><button type="button" class="icon-btn" data-close aria-label="Close">${I('x', 16)}</button></div>
-        <div class="fields">${fields.map(fieldHtml).join('')}</div>${extraHtml}
+        ${introHtml}<div class="fields">${fields.map(fieldHtml).join('')}</div>${extraHtml}
         <div class="modal-f">${onDelete ? `<button type="button" class="btn ghost danger" data-del>${I('trash', 15)} ${t('delete')}</button>` : ''}<span class="sp"></span>
         <button type="button" class="btn ghost" data-close>${t('cancel')}</button><button type="submit" class="btn primary">${submit || t('save')}</button></div>
       </form>`,
@@ -178,11 +188,18 @@
           const form = m.querySelector('form');
           const first = form.querySelector('input:not([type=hidden]),textarea,select');
           setTimeout(() => first && first.focus(), 60);
-          m.querySelectorAll('.chips').forEach((ch) => {
+          m.querySelectorAll('.chips:not(.multi)').forEach((ch) => {
             ch.addEventListener('click', (e) => {
               const b = e.target.closest('.chip-opt'); if (!b) return;
               ch.querySelectorAll('.chip-opt').forEach((x) => x.classList.toggle('on', x === b));
               form.elements[ch.dataset.field].value = b.dataset.v;
+            });
+          });
+          m.querySelectorAll('[data-mfield]').forEach((ch) => {
+            ch.addEventListener('click', (e) => {
+              const b = e.target.closest('.chip-opt'); if (!b) return;
+              b.classList.toggle('on');
+              form.elements[ch.dataset.mfield].value = [...ch.querySelectorAll('.on')].map((x) => x.dataset.v).join(',');
             });
           });
           m.querySelectorAll('input[type=range]').forEach((r) => {
@@ -194,7 +211,7 @@
             const v = {};
             fields.forEach((f) => {
               const el = form.elements[f.name]; if (!el) return;
-              v[f.name] = f.type === 'number' || f.type === 'range' ? Number(el.value) : String(el.value).trim();
+              v[f.name] = f.type === 'number' || f.type === 'range' ? Number(el.value) : f.type === 'multi' ? String(el.value).split(',').filter(Boolean) : String(el.value).trim();
             });
             const req = fields.find((f) => f.required && !v[f.name]);
             if (req) { const el = form.elements[req.name]; el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 500); el.focus(); return; }
@@ -292,6 +309,11 @@
       { icon: 'bell', label: t('quickReminder'), run: () => App.act.addReminder() },
       { icon: 'cal', label: t('quickEvent'), run: () => App.act.addEvent && App.act.addEvent({ dataset: { date: S.ui.date } }) },
       { icon: 'timer', label: t('startFocus'), run: () => App.timer.open(true) },
+      { icon: 'bell', label: t('notifications'), run: () => App.notifCenter() },
+      { icon: 'music', label: t('music'), run: () => App.music.toggle() },
+      { icon: 'sync', label: t('syncCal'), run: () => App.syncPanel() },
+      { icon: 'gift', label: t('seeRecap') + ' · ' + t('weekly'), run: () => App.showRecap('week', App.U.weekStart(App.U.today())) },
+      { icon: 'gift', label: t('seeRecap') + ' · ' + t('monthly'), run: () => App.showRecap('month', App.U.month(App.U.today())) },
       { icon: S.data.profile.theme === 'dark' ? 'sun' : 'moon', label: t('toggleTheme'), kb: 'D', run: () => App.toggleTheme() },
       { icon: 'globe', label: t('switchLang'), run: () => App.toggleLang() },
       { icon: 'gear', label: t('openSettings'), run: () => App.settings() },
@@ -334,7 +356,7 @@
     const row = (k, l) => `<li><span>${l}</span><span>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join(' ')}</span></li>`;
     App.modal(
       `<div class="modal-h"><h3>${t('shortcuts')}</h3><button class="icon-btn" data-close>${I('x', 16)}</button></div>
-      <ul class="kb-list">${row('1 … 9', t('kbTabs'))}${row('Ctrl K', t('kbPalette'))}${row('D', t('kbTheme'))}${row('← →', t('kbDays'))}${row('T', t('kbToday'))}${row('F', t('kbTimer'))}${row('Ctrl Z', t('kbUndo'))}${row('?', t('shortcuts'))}</ul>`,
+      <ul class="kb-list">${row('1 … 0', t('kbTabs'))}${row('Ctrl K', t('kbPalette'))}${row('D', t('kbTheme'))}${row('← →', t('kbDays'))}${row('T', t('kbToday'))}${row('F', t('kbTimer'))}${row('Ctrl Z', t('kbUndo'))}${row('?', t('shortcuts'))}</ul>`,
       { cls: 'small' }
     );
   };
